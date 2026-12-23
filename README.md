@@ -5,7 +5,7 @@ laptop CPU. Built as a working version of the pipeline described in the Ultralyt
 sheep-counting post: YOLO detection, BoT-SORT tracking, a virtual counting line, camera
 motion compensation, clip-cut handling and ID recovery so each animal is counted once.
 
-![demo](docs/still_2.jpg)
+![demo](docs/still_2.png)
 
 `docs/demo.mp4` is the annotated run: 40 s of a flock walking a track, 52 animals counted.
 
