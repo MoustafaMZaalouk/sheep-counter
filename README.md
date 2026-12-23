@@ -177,6 +177,23 @@ crossings: the camera-anchored path is the weaker half of the pipeline on this f
 the detector. Read the -1 as "one of three animals was missed at the line", not as a
 general accuracy figure.
 
+**Why the dense clip has no hand count.** I tried to hand-count the dense flock in short
+windows so the same clip could carry a real error figure. It does not work, and I would
+rather say so than publish a number I cannot defend:
+
+* The animals walk two and three abreast with bodies overlapping, so in a 0.1 s filmstrip a
+  single crossing often cannot be assigned to one animal.
+* They move toward the camera as well as across the line, so an animal can leave the frame
+  without ever crossing it, which makes edge accounting unreliable.
+* Counting the same 2 s window twice gave totals that differed by one or two animals. At
+  1-2 animals per second that is a 30-50% error bar, wider than the error the measurement
+  is supposed to detect, so a table built on it would look precise and mean nothing.
+
+The windows I tried: 2-4, 8-10, 14-16, 20-22, 26-28, 32-34 s at a line at x = 0.42
+(narrow band, 0.1 s steps) and 4-9, 12-17, 20-25, 28-33 s at x = 0.85 (0.25 s steps). All
+of them were too dense to count with confidence, so none are reported. What the dense clip
+has instead is the settings comparison above and the note that its counts are unverified.
+
 **What I could not get.** The ICAERUS/INRAE dataset on Zenodo ships per-video animal counts
 and is the right basis for a real accuracy figure, but its CDN refused every download from
 this machine (HTTP 403, bot challenge), so no annotated-count dataset was usable here.
