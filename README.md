@@ -126,15 +126,15 @@ What these numbers do and do not say:
   70+ animals ranging from ~15 px to ~300 px tall; I could not establish a reliable headcount
   by eye, so the counts above are pipeline output, not verified headcounts. Expect an
   undercount: the far tail of the queue is below reliable detection size at any imgsz that
-  still runs on a CPU. The one clip where a headcount *was* establishable is measured in the
+  still runs on a CPU. Two clips where a headcount *was* establishable are measured in the
   next section.
 * Detection counts of 12-23 on a single frame are also not a recall measurement — they
   only show how sharply the result depends on input resolution.
 
 The honest summary: the pipeline runs end to end on real footage and produces a clean
-annotated video. On the one clip where I could establish the headcount by hand it counted
-2 of 3. On the dense footage its counts are unverified and probably low. Treat it as a
-working system, not a production counter.
+annotated video. On the two clips where I could establish the headcount by hand it counted
+2 of 3 and 4 of 18. On the dense footage its counts are unverified and probably low. Treat
+it as a working system, not a production counter.
 
 ## Ground truth: a clip where the headcount is known
 
@@ -176,6 +176,62 @@ same window with `--line-follow-camera` and the line placed on the pen gate retu
 crossings: the camera-anchored path is the weaker half of the pipeline on this footage, not
 the detector. Read the -1 as "one of three animals was missed at the line", not as a
 general accuracy figure.
+
+### Second measurement: the panning clip, hand-counted first
+
+The penning clip above is one crossing event. For a second measurement I used
+`DreibornerHochflächeSchafherde.webm` (CC BY 3.0, 640x480, 110 s), where a shepherd drives a
+flock along a track and the camera pans to follow it.
+
+**How the ground truth was established.** I stepped the clip in 0.25 s filmstrips of the full
+frame with the line drawn at x = 0.55 (frame-fixed; the animals walk left to right) and counted
+the crossings by eye in four 5-second windows. The counts were written to
+`docs/handcounts_dreiborner.json` **before** the pipeline was run on those same windows; the
+file carries the timestamp. One window (16-21 s) was too tight to assign crossings to
+individual animals, three to four abreast, so it is marked not confident and left out of the
+totals rather than given a guessed number. The ranges below are how much the count moved when
+I re-counted the same window.
+
+| window | true crossings (by eye) | pipeline, native 640x480 canvas | error | pipeline, default 1280x720 canvas | error |
+|---|---|---|---|---|---|
+| 6-11 s | **6** (5-7) | 1 | -5 | 0 | -6 |
+| 11-16 s | **5** (4-6) | 2 | -3 | 0 | -5 |
+| 16-21 s | not countable, excluded | 1 | – | 1 | – |
+| 21-26 s | **7** (5-9) | 1 | -6 | 1 | -6 |
+| **total, three counted windows** | **18** (14-22) | **4** | **-14 (-78%)** | **1** | **-17 (-94%)** |
+
+**Where the misses are.** `docs/drei_miss.jpg` is a frame 2.5 s into the 6-11 s window: one
+mid-distance animal carries a box, the near pair on the right has already passed the line, and
+the group on the skyline, 15-25 px tall at 640x480, is not detected at all. That window has six
+crossings by eye and the pipeline counts one. The undercount is a detection-size problem at the far end of the flock, not a
+line-assignment problem.
+
+**What the pan does to it.** Nothing measurable in these windows: the same four windows with
+`--line-follow-camera` (line anchored to the ground) gave 1, 2, 1, 1, identical to the fixed
+line. The pan here is slow relative to the frame, so camera motion is not what costs the
+count on this clip. It did cost crossings on the penning clip, where the camera moves faster
+(see the caveat above).
+
+**Canvas matters more than anything else on this footage.** The same windows on the default
+1280x720 canvas count 1 of 18 crossings, against 4 of 18 at the native canvas: the 4:3 source
+is letterboxed into 16:9, the picture is scaled down inside the canvas, and the far animals
+stop being detected. Pass `--width 640 --height 480` for this clip.
+
+Reproduce (repeat the cut for 11, 16 and 21 s):
+
+```bash
+ffmpeg -ss 6 -t 5 -i data/raw/DreibornerHochflächeSchafherde.webm -an \
+    -c:v libx264 -crf 18 data/gt/dw6.mp4
+python -m sheep_counter run data/gt/dw6.mp4 --fps 8 --imgsz 960 \
+    --width 640 --height 480 --line 0.55,0.05,0.55,0.95 --direction ltr \
+    --out-video out/dw6_ann.mp4 --out-events out/dw6.csv
+```
+
+**What this measures, and what it does not.** Together with the penning clip that is 21
+crossings counted by eye over two clips, one of them with a moving camera. It measures line
+handling and detection on a small number of crossings. It is **not** a general accuracy claim
+for dense flocks: the dense clip below has no defensible hand count, and nothing here
+transfers to a 70-animal flock at mixed depths.
 
 **Why the dense clip has no hand count.** I tried to hand-count the dense flock in short
 windows so the same clip could carry a real error figure. It does not work, and I would
