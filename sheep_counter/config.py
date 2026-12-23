@@ -12,6 +12,15 @@ class DetectorConfig:
     classes: Tuple[int, ...] = (18,)  # COCO: 18 = sheep. Empty tuple = all classes
     max_det: int = 300               # cap per frame (dense flocks)
     half: bool = False               # FP16 on GPU
+    # Sliced inference (SAHI-style) for animals that are only a few pixels tall.
+    # 0 disables it. Each tile is run at slice_imgsz (0 = imgsz), which upscales it.
+    slice_size: int = 0              # tile edge in working-canvas pixels
+    slice_overlap: float = 0.2       # fraction of the tile shared with its neighbour
+    slice_imgsz: int = 0             # model input size per tile; 0 -> imgsz
+    slice_full_frame: bool = True    # also run the whole frame, for animals bigger than a tile
+    slice_border: int = 3            # drop tile detections this close to an interior tile edge
+    slice_contain: float = 0.75      # suppress a box this contained in a better one (same animal,
+                                     # cut by a tile edge); 0 = plain IoU NMS
 
 
 @dataclass

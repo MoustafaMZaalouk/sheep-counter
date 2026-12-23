@@ -59,7 +59,8 @@ python -m sheep_counter run data/raw/DreibornerHochflächeSchafherde.webm \
 
 Useful flags: `--line x1,y1,x2,y2` (normalised), `--direction both|ltr|rtl`,
 `--anchor bottom|center`, `--hysteresis`, `--min-track-age`, `--min-box-height`,
-`--gmc sparseOptFlow|orb|ecc|none`, `--no-recovery`, `--no-cuts`, `--classes`.
+`--gmc sparseOptFlow|orb|ecc|none`, `--no-recovery`, `--no-cuts`, `--classes`,
+`--slice N` (tiled inference, see below), `--slice-overlap`, `--slice-imgsz`.
 
 Outputs: an H.264 video with boxes, ids, trails, the line and a running count; a CSV with
 one row per crossing event; a JSON summary with per-clip counts, identities, recoveries
@@ -126,15 +127,15 @@ What these numbers do and do not say:
   70+ animals ranging from ~15 px to ~300 px tall; I could not establish a reliable headcount
   by eye, so the counts above are pipeline output, not verified headcounts. Expect an
   undercount: the far tail of the queue is below reliable detection size at any imgsz that
-  still runs on a CPU. Two clips where a headcount *was* establishable are measured in the
+  still runs on a CPU. The one clip where a headcount *was* establishable is measured in the
   next section.
 * Detection counts of 12-23 on a single frame are also not a recall measurement — they
   only show how sharply the result depends on input resolution.
 
 The honest summary: the pipeline runs end to end on real footage and produces a clean
-annotated video. On the two clips where I could establish the headcount by hand it counted
-2 of 3 and 4 of 18. On the dense footage its counts are unverified and probably low. Treat
-it as a working system, not a production counter.
+annotated video. On the one clip where I could establish the headcount by hand it counted
+2 of 3. On the dense footage its counts are unverified and probably low. Treat it as a
+working system, not a production counter.
 
 ## Ground truth: a clip where the headcount is known
 
@@ -177,61 +178,21 @@ crossings: the camera-anchored path is the weaker half of the pipeline on this f
 the detector. Read the -1 as "one of three animals was missed at the line", not as a
 general accuracy figure.
 
-### Second measurement: the panning clip, hand-counted first
+### The panning clip: no defensible hand count
 
-The penning clip above is one crossing event. For a second measurement I used
-`DreibornerHochflächeSchafherde.webm` (CC BY 3.0, 640x480, 110 s), where a shepherd drives a
-flock along a track and the camera pans to follow it.
+An earlier version of this README carried a hand-counted table for four 5-second windows of
+`DreibornerHochflächeSchafherde.webm`, with 18 crossings counted by eye against 4 from the
+pipeline. **That table was wrong and it is gone.** When I re-checked those windows frame by
+frame, the near animals are already past a frame-fixed line for almost the whole window and
+the group approaching it is still 30-130 px short when the window ends, so 6, 5 and 7
+crossings per window cannot be right. The camera pans, the scene slides left, and animals
+cross a frame-fixed line without walking past it. That is what I counted in the filmstrips,
+and it is not the quantity the table claimed to measure.
 
-**How the ground truth was established.** I stepped the clip in 0.25 s filmstrips of the full
-frame with the line drawn at x = 0.55 (frame-fixed; the animals walk left to right) and counted
-the crossings by eye in four 5-second windows. The counts were written to
-`docs/handcounts_dreiborner.json` **before** the pipeline was run on those same windows; the
-file carries the timestamp. One window (16-21 s) was too tight to assign crossings to
-individual animals, three to four abreast, so it is marked not confident and left out of the
-totals rather than given a guessed number. The ranges below are how much the count moved when
-I re-counted the same window.
-
-| window | true crossings (by eye) | pipeline, native 640x480 canvas | error | pipeline, default 1280x720 canvas | error |
-|---|---|---|---|---|---|
-| 6-11 s | **6** (5-7) | 1 | -5 | 0 | -6 |
-| 11-16 s | **5** (4-6) | 2 | -3 | 0 | -5 |
-| 16-21 s | not countable, excluded | 1 | – | 1 | – |
-| 21-26 s | **7** (5-9) | 1 | -6 | 1 | -6 |
-| **total, three counted windows** | **18** (14-22) | **4** | **-14 (-78%)** | **1** | **-17 (-94%)** |
-
-**Where the misses are.** `docs/drei_miss.jpg` is a frame 2.5 s into the 6-11 s window: one
-mid-distance animal carries a box, the near pair on the right has already passed the line, and
-the group on the skyline, 15-25 px tall at 640x480, is not detected at all. That window has six
-crossings by eye and the pipeline counts one. The undercount is a detection-size problem at the far end of the flock, not a
-line-assignment problem.
-
-**What the pan does to it.** Nothing measurable in these windows: the same four windows with
-`--line-follow-camera` (line anchored to the ground) gave 1, 2, 1, 1, identical to the fixed
-line. The pan here is slow relative to the frame, so camera motion is not what costs the
-count on this clip. It did cost crossings on the penning clip, where the camera moves faster
-(see the caveat above).
-
-**Canvas matters more than anything else on this footage.** The same windows on the default
-1280x720 canvas count 1 of 18 crossings, against 4 of 18 at the native canvas: the 4:3 source
-is letterboxed into 16:9, the picture is scaled down inside the canvas, and the far animals
-stop being detected. Pass `--width 640 --height 480` for this clip.
-
-Reproduce (repeat the cut for 11, 16 and 21 s):
-
-```bash
-ffmpeg -ss 6 -t 5 -i data/raw/DreibornerHochflächeSchafherde.webm -an \
-    -c:v libx264 -crf 18 data/gt/dw6.mp4
-python -m sheep_counter run data/gt/dw6.mp4 --fps 8 --imgsz 960 \
-    --width 640 --height 480 --line 0.55,0.05,0.55,0.95 --direction ltr \
-    --out-video out/dw6_ann.mp4 --out-events out/dw6.csv
-```
-
-**What this measures, and what it does not.** Together with the penning clip that is 21
-crossings counted by eye over two clips, one of them with a moving camera. It measures line
-handling and detection on a small number of crossings. It is **not** a general accuracy claim
-for dense flocks: the dense clip below has no defensible hand count, and nothing here
-transfers to a 70-animal flock at mixed depths.
+So the penning result above is the only headcount in this README, and the only accuracy
+figure in it. The panning clip's windows are still worth something: the truth does not have
+to be known to ask whether a change moves the count, so they appear below as a
+before-and-after comparison with no accuracy figure attached.
 
 **Why the dense clip has no hand count.** I tried to hand-count the dense flock in short
 windows so the same clip could carry a real error figure. It does not work, and I would
@@ -254,6 +215,82 @@ has instead is the settings comparison above and the note that its counts are un
 and is the right basis for a real accuracy figure, but its CDN refused every download from
 this machine (HTTP 403, bot challenge), so no annotated-count dataset was usable here.
 The dense-flock counts stay unverified for that reason.
+
+## Sliced inference for small animals
+
+The animals at the far end of the dense flock are 15-25 px tall in a 1920x1080 frame. At
+`imgsz 1280` the whole frame is scaled *down* before the detector sees it, so those animals
+arrive at the model at about 10 px and most are never detected. Sliced inference
+(SAHI-style) is the standard answer: cut the frame into overlapping tiles, run the detector
+on each tile, map the boxes back and merge them.
+
+**How it is wired here** (`sheep_counter/detector.py`):
+
+* `--slice N` tiles the working canvas into N-pixel squares with `--slice-overlap` shared
+  with the neighbour.
+* Each tile is run at `--slice-imgsz`, which *upscales* it: a 640 px tile at 960 is 1.5x, at
+  1280 it is 2x. That is where the extra resolution comes from.
+* Boxes are mapped back to frame coordinates and merged with class-aware NMS plus
+  containment suppression (`--slice-contain`): a box sitting mostly inside a higher-scoring
+  one is dropped, because it is the same animal.
+* A tile detection that touches an interior tile edge is dropped (`--slice-border`). An
+  animal cut by a tile edge otherwise comes back as a partial box that competes with the
+  whole-animal box from the next tile and splits that animal's identity in the tracker.
+* A whole-frame pass still runs (`--no-full-frame` turns it off), so an animal bigger than a
+  tile is not lost to the tiling.
+
+**What it does to detection.** One frame of the dense clip (t = 12 s, 1920x1080). These are
+detection counts, not recall: the queue in that frame is not hand-countable, so there is no
+recall figure to give.
+
+| config | boxes on the frame | boxes in the far-queue band | smallest box | seconds/frame (CPU) |
+|---|---|---|---|---|
+| whole frame, imgsz 1280 | 20 | 8 | 36 px | 1.2 |
+| tiles 640 at 960 | **41** | **23** | **16 px** | 2.2 |
+| tiles 640 at 1280 | **41** | **24** | **16 px** | 4.2 |
+
+`docs/slice_base.jpg` and `docs/slice_tiled.jpg` are that frame annotated both ways. The
+near animals carry the same single box in both; the boxes that appear with tiling are all on
+the queue running up the hill. On this frame, tiling does not duplicate the close, crowded
+animals.
+
+**What it does to the count.** Same clips, same settings, tiling switched on:
+
+| clip | hand-counted truth | before | after tiling |
+|---|---|---|---|
+| Penning (24-48 s, the accuracy measurement) | **3** | 2 (-1) | 2 (-1) |
+| Dreiborner 6-11 s | not countable | 1 | 0 |
+| Dreiborner 11-16 s | not countable | 2 | 1 |
+| Dreiborner 16-21 s | not countable | 1 | 3 |
+| Dreiborner 21-26 s | not countable | 1 | 1 |
+| Dreiborner, four windows | – | 5 | 5 |
+| dense clip 12-22 s | not countable | 11 | 10 |
+
+Settings: penning at `fps 4, imgsz 960, --slice 800 --slice-imgsz 960`, line x = 0.20 rtl on
+a 1280x720 canvas; Dreiborner windows at `fps 8, imgsz 960` on the native 640x480 canvas,
+`--slice 320 --slice-imgsz 640`, line x = 0.55 ltr; dense window at `fps 4, imgsz 1280`,
+`--slice 640 --slice-imgsz 960`, line x = 0.42 both directions.
+
+Read that table plainly: **tiling roughly doubles the boxes and reaches animals half the
+size, and it does not improve the count.** On the penning clip it changes nothing, which is
+what the diagnosis predicts: the animal missed there is ~100 px tall and is detected in every
+frame, it is lost at the line, not in the detector. On the dense clip the extra boxes land on
+animals that do not cross the line in that window, and the tracker's identity count rises
+from 30 to 45 on the same 41 frames, so much of the gain is churn rather than stable tracks.
+
+**What this means.** On this footage a stock COCO detector is not short of resolution alone.
+Feeding it more pixels finds more animals, but the ones it newly finds are small, low-contrast
+and unstable from frame to frame, and the counting logic needs a stable track on each side of
+the line to register a crossing. What would actually move the number:
+
+* a detector fine-tuned on small sheep, rather than COCO's `sheep` class at 15 px;
+* a larger model than `yolo26n` (the small variants trade exactly this recall away), at a
+  cost in frames per second;
+* a detector that reports the far animals consistently enough to hold a track, which is a
+  training and thresholding problem, not a tiling problem.
+
+Tiling is kept in the tool because it is the right answer for footage where the animals are
+small but well separated, and it costs nothing when `--slice` is off.
 
 ## Limits
 

@@ -14,6 +14,18 @@ def _build_run_args(ap: argparse.ArgumentParser):
     ap.add_argument("--imgsz", type=int, default=1280)
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--iou", type=float, default=0.5)
+    ap.add_argument("--slice", type=int, default=0,
+                    help="sliced inference: tile edge in canvas pixels (0 = off, e.g. 320)")
+    ap.add_argument("--slice-overlap", type=float, default=0.2,
+                    help="fraction of a tile shared with its neighbour")
+    ap.add_argument("--slice-imgsz", type=int, default=0,
+                    help="model input size per tile (0 = same as --imgsz)")
+    ap.add_argument("--slice-border", type=int, default=3,
+                    help="with --slice, drop tile detections this close to an interior tile edge")
+    ap.add_argument("--slice-contain", type=float, default=0.75,
+                    help="with --slice, suppress a box this fraction contained in a better one")
+    ap.add_argument("--no-full-frame", action="store_true",
+                    help="with --slice, skip the whole-frame pass")
     ap.add_argument("--classes", default="18", help="COCO class ids, comma separated (18=sheep). 'all' disables the filter")
     ap.add_argument("--width", type=int, default=1280)
     ap.add_argument("--height", type=int, default=720)
@@ -62,7 +74,12 @@ def run_cli(argv=None):
             out_summary=args.out_summary,
             draw=not args.no_draw,
             detector=DetectorConfig(weights=args.model, imgsz=args.imgsz, conf=args.conf,
-                                    iou=args.iou, classes=classes),
+                                    iou=args.iou, classes=classes,
+                                    slice_size=args.slice, slice_overlap=args.slice_overlap,
+                                    slice_imgsz=args.slice_imgsz,
+                                    slice_full_frame=not args.no_full_frame,
+                                    slice_contain=args.slice_contain,
+                                    slice_border=args.slice_border),
             tracker=TrackerConfig(gmc_method=args.gmc, track_buffer=args.track_buffer),
             line=LineConfig(p1=(line[0], line[1]), p2=(line[2], line[3]),
                             direction=args.direction, hysteresis=args.hysteresis,
