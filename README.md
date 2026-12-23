@@ -78,6 +78,7 @@ The clips used instead are real footage from Wikimedia Commons, each with its ow
 | `SchafeImSchwarzwald.webm` | dense flock walking a track, static camera (main demo) | CC BY-SA 4.0 | see `data/raw/SOURCES.json` |
 | `DreibornerHochflächeSchafherde.webm` | flock walking past, panning camera | CC BY 3.0 | see `data/raw/SOURCES.json` |
 | `Fårflock.webm` | sparse grazing flock | CC BY 3.0 | see `data/raw/SOURCES.json` |
+| `Herding Trial Penning.webm` | sheepdog trial penning, exactly 3 sheep (ground-truth clip) | CC BY-SA 3.0 | Kreuzschnabel (2015), see `data/raw/SOURCES.json` |
 
 `scripts/fetch_clips.py` writes `data/raw/SOURCES.json` with the exact source page,
 author and licence URL for each file. The videos are not committed; the script fetches
@@ -121,17 +122,65 @@ What these numbers do and do not say:
 * **The camera-anchored line changed the panning clip's count by one** (20 -> 19). The pan
   in this clip is gentle relative to the frame, so this is a small effect, not a
   demonstration that fixed lines fail in general.
-* **There is no ground truth here, and I did not invent one.** The footage is unannotated,
-  and the dense flock is 70+ animals ranging from ~15 px to ~300 px tall; I could not
-  establish a reliable headcount by eye, so the counts above are pipeline output, not
-  verified headcounts. Expect an undercount on the dense clip: the far tail of the queue
-  is below reliable detection size at any imgsz that still runs on a CPU.
+* **The dense-flock numbers have no ground truth, and I did not invent one.** That flock is
+  70+ animals ranging from ~15 px to ~300 px tall; I could not establish a reliable headcount
+  by eye, so the counts above are pipeline output, not verified headcounts. Expect an
+  undercount: the far tail of the queue is below reliable detection size at any imgsz that
+  still runs on a CPU. The one clip where a headcount *was* establishable is measured in the
+  next section.
 * Detection counts of 12-23 on a single frame are also not a recall measurement — they
   only show how sharply the result depends on input resolution.
 
-The honest summary: the pipeline runs end to end on real footage, counts steadily and
-produces a clean annotated video, and its counts are **unverified**. Treat it as a working
-system, not a production counter.
+The honest summary: the pipeline runs end to end on real footage and produces a clean
+annotated video. On the one clip where I could establish the headcount by hand it counted
+2 of 3. On the dense footage its counts are unverified and probably low. Treat it as a
+working system, not a production counter.
+
+## Ground truth: a clip where the headcount is known
+
+`data/gt` footage: `Herding Trial Penning.webm` (Wikimedia Commons, CC BY-SA 3.0, author
+Kreuzschnabel, 2015; 1280x720, 53.7 s). A sheepdog trial penning run uses a small fixed
+group, and in this clip that group is **3 sheep**.
+
+**How the ground truth was established.** I stepped the clip at 0.25 s and counted the
+animals by eye. At t = 26 s the three are clearly separated (white-faced, grey-faced and
+black-faced, three bodies). The field is empty apart from them for the whole run, so there
+is no hidden tail of a flock off frame, and all three walk into the pen by t = 44 s. The
+headcount is 3, counted by eye, not inferred from the pipeline.
+
+**The measurement.** Window 24-48 s: the part where the three walk past a fixed vertical
+line at x = 0.20 and on into the pen. Three animals cross that line by eye.
+
+| clip | window | fps | imgsz | true crossings | pipeline | error | identities | recoveries |
+|---|---|---|---|---|---|---|---|---|
+| Herding Trial Penning | 24-48 s | 6 | 960 | **3** | **2** | **-1 (-33%)** | 4 | 1 |
+| Herding Trial Penning | 24-48 s | 8 | 1280 | **3** | **2** | **-1 (-33%)** | 4 | 1 |
+
+Same result at both settings. Reproduce:
+
+```bash
+ffmpeg -ss 24 -t 24 -i data/gt/penning1.webm -an -c:v libx264 -crf 20 data/gt/p1_24_48.mp4
+python -m sheep_counter run data/gt/p1_24_48.mp4 --fps 8 --imgsz 1280 \
+    --line 0.20,0.10,0.20,0.70 --direction rtl --out-video out/p1_gt.mp4
+```
+
+**Where the miss happens.** `docs/gt_miss.jpg` is the frame (`docs/gt_demo.mp4` is the whole
+annotated run). At 9.5 s all three sheep are visible next
+to the line: two carry tracked ids, the third is boxed but never registers a crossing. The
+three walk shoulder to shoulder into the pen, so the missed animal's box overlaps the other
+two for most of the crossing. The two that count do so at 7.8 s and 12.2 s.
+
+**Caveat on this number.** The clip is handheld and the camera pans while the sheep cross,
+so a line fixed in the frame is only stable for the few seconds that matter. Running the
+same window with `--line-follow-camera` and the line placed on the pen gate returned 0
+crossings: the camera-anchored path is the weaker half of the pipeline on this footage, not
+the detector. Read the -1 as "one of three animals was missed at the line", not as a
+general accuracy figure.
+
+**What I could not get.** The ICAERUS/INRAE dataset on Zenodo ships per-video animal counts
+and is the right basis for a real accuracy figure, but its CDN refused every download from
+this machine (HTTP 403, bot challenge), so no annotated-count dataset was usable here.
+The dense-flock counts stay unverified for that reason.
 
 ## Limits
 

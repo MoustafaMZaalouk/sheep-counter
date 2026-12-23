@@ -16,8 +16,10 @@ TITLES = [
     "File:SchafeImSchwarzwald.webm",           # dense flock walking a track (main demo)
     "File:Fårflock.webm",                      # sparse flock on a slope
     "File:DreibornerHochflächeSchafherde.webm",  # panning camera, flock walking past
+    "File:Herding Trial Penning.webm",           # sheepdog trial, exactly 3 sheep (ground truth)
 ]
 OUT = "data/raw"
+GT_OUT = "data/gt"   # the ground-truth clip, kept apart from the demo footage
 
 
 def api(params):
@@ -51,7 +53,11 @@ def main():
             "author": clean("Artist"),
             "description": clean("ImageDescription")[:400],
         }
-        dest = os.path.join(OUT, name)
+        if "Herding" in name:
+            os.makedirs(GT_OUT, exist_ok=True)
+            dest = os.path.join(GT_OUT, "penning1.webm")
+        else:
+            dest = os.path.join(OUT, name)
         if not os.path.exists(dest):
             print("downloading", name)
             req = urllib.request.Request(info["url"], headers=UA)

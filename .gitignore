@@ -5,3 +5,8 @@ __pycache__/
 preview/
 *.pt
 out/
+data/gt/
+data/cand/
+data/cand2/
+prev2/
+prev3/
