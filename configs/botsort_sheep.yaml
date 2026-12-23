@@ -1,0 +1,14 @@
+# BoT-SORT tuned for dense livestock footage.
+# Differences from the Ultralytics default are commented.
+tracker_type: botsort
+track_high_thresh: 0.30     # a little higher: fewer false boxes become ids in a crowd
+track_low_thresh: 0.10
+new_track_thresh: 0.35      # don't mint a new id for a weak, one-off box
+track_buffer: 45            # keep lost ids alive longer; sheep get occluded for seconds
+match_thresh: 0.85          # looser association: animals move fast relative to box size
+fuse_score: True
+gmc_method: sparseOptFlow   # camera motion compensation, on by default
+proximity_thresh: 0.5
+appearance_thresh: 0.8
+with_reid: False
+model: auto

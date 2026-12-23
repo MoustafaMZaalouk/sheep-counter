@@ -1,0 +1,81 @@
+{
+  "total_count": 52,
+  "clips": [
+    {
+      "clip": "data/raw/SchafeImSchwarzwald.webm",
+      "name": "SchafeImSchwarzwald",
+      "source_fps": 50.0,
+      "processed_fps": 8.333,
+      "frames_processed": 336,
+      "seconds_covered": 40.3,
+      "count": 52,
+      "unique_identities": 94,
+      "recoveries": 72,
+      "recross_ignored": 210,
+      "cuts_detected": 0,
+      "proc_seconds": 100.5
+    }
+  ],
+  "runtime_seconds": 100.9,
+  "device": "cpu",
+  "versions": {
+    "ultralytics": "8.4.254",
+    "torch": "2.14.1+cpu",
+    "opencv": "5.1.0"
+  },
+  "config": {
+    "clips": [
+      "data/raw/SchafeImSchwarzwald.webm"
+    ],
+    "fps": 8.0,
+    "width": 1280,
+    "height": 720,
+    "max_seconds": 0.0,
+    "out_video": "out/schafe.mp4",
+    "out_events": "out/schafe_events.csv",
+    "out_summary": "out/schafe_summary.json",
+    "draw": true,
+    "detector": {
+      "weights": "yolo26n.pt",
+      "imgsz": 1280,
+      "conf": 0.25,
+      "iou": 0.5,
+      "classes": [
+        18
+      ],
+      "max_det": 300,
+      "half": false
+    },
+    "tracker": {
+      "config": "configs/botsort_sheep.yaml",
+      "gmc_method": "sparseOptFlow",
+      "track_buffer": 45
+    },
+    "line": {
+      "p1": [
+        0.42,
+        0.05
+      ],
+      "p2": [
+        0.42,
+        0.98
+      ],
+      "direction": "both",
+      "hysteresis": 0.012,
+      "min_track_age": 3,
+      "min_box_height": 0.0,
+      "anchor": "bottom"
+    },
+    "recovery": {
+      "enabled": true,
+      "max_gap_frames": 40,
+      "max_distance": 2.0,
+      "size_ratio": 2.5
+    },
+    "cuts": {
+      "enabled": true,
+      "hist_threshold": 0.55,
+      "diff_threshold": 45.0
+    }
+  }
+}

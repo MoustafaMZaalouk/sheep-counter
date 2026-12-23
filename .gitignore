@@ -1,0 +1,7 @@
+out/
+data/raw/*.webm
+__pycache__/
+*.pyc
+preview/
+*.pt
+out/
